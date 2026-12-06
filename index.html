@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>To-Do Colaborativo — Vista previa persistente</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body, #root { height: 100%; }
+    body {
+      background-color: #020617;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-image:
+        radial-gradient(at 15% 10%, rgba(99, 102, 241, 0.18) 0px, transparent 55%),
+        radial-gradient(at 85% 90%, rgba(168, 85, 247, 0.15) 0px, transparent 55%),
+        radial-gradient(at 50% 50%, rgba(59, 130, 246, 0.08) 0px, transparent 60%);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+      margin: 0;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 1rem;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
+    }
+    .glass-card-strong {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(40px);
+      -webkit-backdrop-filter: blur(40px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 1rem;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+    .glass-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 0.75rem;
+      padding: 0.75rem 1rem;
+      color: #e2e8f0;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: border-color 0.2s, box-shadow 0.2s;
+      box-sizing: border-box;
+      font-family: inherit;
+      font-size: 1rem;
+    }
+    .glass-input::placeholder { color: #64748b; }
+    .glass-input:focus {
+      outline: none;
+      border-color: rgba(99, 102, 241, 0.5);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
+    }
+    .glass-input option { background: #1e293b; color: #e2e8f0; }
+    .glass-input:disabled { opacity: 0.5; cursor: not-allowed; }
+    .glass-button {
+      width: 100%;
+      background: linear-gradient(to right, #6366f1, #9333ea);
+      color: white;
+      font-weight: 600;
+      padding: 0.75rem;
+      border-radius: 0.75rem;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.3);
+      transition: all 0.2s;
+      font-family: inherit;
+      font-size: 1rem;
+    }
+    .glass-button:hover:not(:disabled) {
+      background: linear-gradient(to right, #818cf8, #a855f7);
+      box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.5);
+    }
+    .glass-button:active:not(:disabled) { transform: scale(0.98); }
+    .glass-button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .glass-button-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #e2e8f0;
+      padding: 0.5rem 1rem;
+      border-radius: 0.75rem;
+      transition: background 0.2s;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.875rem;
+    }
+    .glass-button-ghost:hover { background: rgba(255, 255, 255, 0.1); }
+    .glass-button-ghost:disabled { opacity: 0.4; cursor: not-allowed; }
+    .text-gradient {
+      background: linear-gradient(to right, #818cf8, #c084fc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.35s ease-out; }
+    .hidden-screen { display: none !important; }
+    .filter-btn {
+      flex: 1;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.75rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: all 0.2s;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: #94a3b8;
+      font-family: inherit;
+    }
+    .filter-btn:hover { color: #e2e8f0; background: rgba(255, 255, 255, 0.05); }
+    .filter-btn.active {
+      background: linear-gradient(to right, #6366f1, #9333ea);
+      color: white;
+      box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.3);
+    }
+    .checkbox-btn {
+      margin-top: 0.25rem;
+      width: 1.25rem;
+      height: 1.25rem;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: all 0.2s;
+      padding: 0;
+      background: transparent;
+    }
+    .checkbox-btn:hover:not(:disabled) { border-color: #818cf8; }
+    .checkbox-btn.checked {
+      background: linear-gradient(to right, #6366f1, #9333ea);
+      border-color: transparent;
+    }
+    .checkbox-btn:disabled { cursor: not-allowed; }
+    .icon-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 1.125rem;
+      line-height: 1;
+      padding: 0.25rem;
+      transition: color 0.2s;
+      font-family: inherit;
+    }
+    .list-tab {
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.75rem;
+      font-size: 0.875rem;
+      white-space: nowrap;
+      transition: all 0.2s;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: #94a3b8;
+      font-family: inherit;
+    }
+    .list-tab:hover { background: rgba(255, 255, 255, 0.05); color: #e2e8f0; }
+    .list-tab.active {
+      background: linear-gradient(to right, #6366f1, #9333ea);
+      color: white;
+    }
+    .presence-dot {
+      display: inline-block;
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 9999px;
+      background: #34d399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .role-badge {
+      font-size: 0.625rem;
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .role-OWNER { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
+    .role-EDITOR { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
+    .role-VIEWER { background: rgba(100, 116, 139, 0.3); color: #cbd5e1; }
+    .version-badge {
+      font-size: 0.625rem;
+      color: #475569;
+      font-family: ui-monospace, 'SF Mono', monospace;
+    }
+    .saved-dot {
+      display: inline-block;
+      width: 0.375rem;
+      height: 0.375rem;
+      border-radius: 9999px;
+      background: #34d399;
+      margin-right: 0.25rem;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .saved-dot.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="root">
+
+    <!-- ============================================ -->
+    <!-- LOGIN -->
+    <!-- ============================================ -->
+    <div id="screen-login" class="min-h-screen flex items-center justify-center p-4">
+      <div class="glass-card-strong p-8 w-full max-w-md">
+        <h1 class="text-2xl font-bold text-center mb-2 text-gradient">Iniciar sesión</h1>
+        <p class="text-center text-slate-400 text-sm mb-6">Accede a tu lista de tareas</p>
+        <form onsubmit="handleLogin(event)" class="space-y-4">
+          <input
+            type="email"
+            id="login-email"
+            placeholder="Email"
+            value="ana@example.com"
+            class="glass-input"
+            required
+          />
+          <input
+            type="password"
+            id="login-password"
+            placeholder="Contraseña"
+            value="demo1234"
+            class="glass-input"
+            required
+          />
+          <button type="submit" class="glass-button">Entrar</button>
+        </form>
+        <p class="text-center text-sm text-slate-400 mt-6">
+          <a href="#" onclick="showToast('Recuperación de contraseña — demo','info'); return false;" class="text-indigo-400 hover:text-indigo-300">
+            ¿Olvidaste tu contraseña?
+          </a>
+        </p>
+        <p class="text-center text-sm text-slate-400 mt-2">
+          ¿No tienes cuenta?
+          <a href="#" onclick="showToast('Registro — demo','info'); return false;" class="text-indigo-400 hover:text-indigo-300">Regístrate</a>
+        </p>
+        <p class="text-center text-xs text-slate-600 mt-6">
+          <a href="#" onclick="resetAll(); return false;" class="hover:text-slate-400">Borrar todos los datos guardados (demo)</a>
+        </p>
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- DASHBOARD -->
+    <!-- ============================================ -->
+    <div id="screen-dashboard" class="min-h-screen p-4 md:p-8 hidden-screen">
+      <div class="max-w-2xl mx-auto space-y-6">
+
+        <header class="glass-card-strong p-6 flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h1 class="text-2xl font-bold text-gradient">
+              Hola, <span id="user-name">Ana</span>
+            </h1>
+            <p class="text-slate-400 text-sm mt-1 flex items-center gap-2">
+              <span class="presence-dot"></span>
+              <span id="header-count">0 tareas en «—»</span>
+              <span id="saved-indicator" class="saved-dot" title="Guardado en localStorage"></span>
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openMembers()" class="glass-button-ghost">👥 Miembros</button>
+            <button onclick="showTrash()" class="glass-button-ghost">🗑 Papelera</button>
+            <button onclick="handleLogout()" class="glass-button-ghost">Salir</button>
+          </div>
+        </header>
+
+        <div id="list-selector" class="glass-card p-2 flex items-center gap-2 overflow-x-auto"></div>
+
+        <form id="task-form" onsubmit="handleCreateTask(event)" class="glass-card p-6 space-y-4">
+          <h2 class="text-lg font-semibold text-slate-100">Nueva tarea</h2>
+          <input
+            type="text"
+            id="task-title"
+            placeholder="Título de la tarea"
+            maxlength="100"
+            class="glass-input"
+            required
+          />
+          <textarea
+            id="task-description"
+            placeholder="Descripción (opcional)"
+            maxlength="500"
+            rows="2"
+            class="glass-input resize-none"
+          ></textarea>
+          <button type="submit" id="task-submit" class="glass-button">Añadir tarea</button>
+          <p id="task-form-hint" class="text-xs text-amber-300/80 hidden">
+            Tu rol en esta lista es <strong>solo lectura</strong>: no puedes crear tareas.
+          </p>
+        </form>
+
+        <div id="task-filters" class="glass-card p-1 flex gap-1"></div>
+
+        <ul id="task-list" class="space-y-3"></ul>
+
+        <div id="load-more" class="flex justify-center"></div>
+
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- TRASH -->
+    <!-- ============================================ -->
+    <div id="screen-trash" class="min-h-screen p-4 md:p-8 hidden-screen">
+      <div class="max-w-2xl mx-auto space-y-6">
+
+        <header class="glass-card-strong p-6 flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h1 class="text-2xl font-bold text-gradient">Papelera</h1>
+            <p class="text-slate-400 text-sm mt-1" id="trash-header-count">0 tareas</p>
+          </div>
+          <button onclick="showDashboard()" class="glass-button-ghost">← Volver</button>
+        </header>
+
+        <ul id="trash-list" class="space-y-3"></ul>
+
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- MEMBERS MODAL -->
+    <!-- ============================================ -->
+    <div id="modal-members" class="hidden-screen fixed inset-0 bg-black/60 backdrop-blur-sm items-center justify-center p-4 z-50">
+      <div class="glass-card-strong p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center">
+          <h2 class="text-lg font-semibold">Colaboradores</h2>
+          <button onclick="closeMembers()" class="text-slate-400 hover:text-white text-2xl leading-none" aria-label="Cerrar">×</button>
+        </div>
+        <ul id="members-list" class="space-y-2"></ul>
+        <form id="invite-form" onsubmit="handleInvite(event)" class="space-y-2 pt-3 border-t border-white/10">
+          <input type="email" id="invite-email" placeholder="Email del colaborador" class="glass-input" required />
+          <select id="invite-role" class="glass-input">
+            <option value="EDITOR">Editor</option>
+            <option value="VIEWER">Solo lectura</option>
+          </select>
+          <button type="submit" class="glass-button">Invitar</button>
+        </form>
+        <p id="members-hint" class="text-xs text-slate-500 text-center hidden">
+          Solo el <strong>OWNER</strong> puede invitar a nuevos miembros.
+        </p>
+      </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- TOASTS -->
+    <!-- ============================================ -->
+    <div id="toast-container" class="fixed top-4 right-4 space-y-2 z-[60] pointer-events-none"></div>
+
+  </div>
+
+  <script>
+    // ============================================================
+    // STORAGE KEYS
+    // ============================================================
+    const STORAGE_DATA = 'todo-app:data:v1';
+    const STORAGE_SESSION = 'todo-app:session:v1';
+    const STORAGE_ACTIVE_LIST = 'todo-app:active-list:v1';
+
+    // ============================================================
+    // DEFAULT DATA (solo se usa la primera vez)
+    // ============================================================
+    const DEFAULT_DATA = {
+      lists: [
+        { id: 'list-1', name: 'Personal', role: 'OWNER' },
+        { id: 'list-2', name: 'Trabajo en equipo', role: 'OWNER' },
+        { id: 'list-3', name: 'Compras', role: 'VIEWER' }
+      ],
+      tasks: [
+        { id: 't1', listId: 'list-1', title: 'Comprar leche', description: 'Entera, 1L', completed: false, version: 1, deletedAt: null, createdAt: Date.now() - 1_000_000 },
+        { id: 't2', listId: 'list-1', title: 'Revisar correo', description: '', completed: true, version: 3, deletedAt: null, createdAt: Date.now() - 900_000 },
+        { id: 't3', listId: 'list-1', title: 'Preparar presentación', description: 'Slides para el lunes', completed: false, version: 1, deletedAt: null, createdAt: Date.now() - 800_000 },
+        { id: 't4', listId: 'list-1', title: 'Llamar al fontanero', description: 'Revisar la fuga del baño', completed: false, version: 1, deletedAt: null, createdAt: Date.now() - 700_000 },
+        { id: 't5', listId: 'list-1', title: 'Pagar la luz', description: '', completed: false, version: 2, deletedAt: null, createdAt: Date.now() - 650_000 },
+        { id: 't6', listId: 'list-1', title: 'Reservar restaurante', description: 'Aniversario', completed: true, version: 1, deletedAt: null, createdAt: Date.now() - 600_000 },
+        { id: 't7', listId: 'list-1', title: 'Comprar regalo', description: 'Para mamá', completed: false, version: 1, deletedAt: null, createdAt: Date.now() - 550_000 },
+        { id: 't8', listId: 'list-1', title: 'Llamar a Marta', description: '', completed: false, version: 1, deletedAt: null, createdAt: Date.now() - 500_000 },
+        { id: 't9', listId: 'list-2', title: 'Revisar PR de colaboración', description: 'Añadir tests E2E', completed: false, version: 2, deletedAt: null, createdAt: Date.now() - 450_000 },
+        { id: 't10', listId: 'list-2', title: 'Actualizar documentación', description: '', completed: false, version: 1, deletedAt: null, createdAt: Date.now() - 400_000 },
+        { id: 't11', listId: 'list-2', title: 'Planificar sprint', description: 'Reunión el jueves', completed: true, version: 4, deletedAt: null, createdAt: Date.now() - 350_000 },
+        { id: 't12', listId: 'list-3', title: 'Comprar pan', description: '', completed: false, version: 1, deletedAt: null, createdAt: Date.now() - 300_000 },
+        { id: 't13', listId: 'list-1', title: 'Tarea antigua eliminada', description: 'Ejemplo de papelera', completed: false, version: 1, deletedAt: Date.now() - 86_400_000, createdAt: Date.now() - 200_000 },
+        { id: 't14', listId: 'list-2', title: 'Otro ejemplo eliminado', description: '', completed: true, version: 2, deletedAt: Date.now() - 172_800_000, createdAt: Date.now() - 150_000 }
+      ],
+      members: {
+        'list-1': [
+          { id: 'm1', name: 'Ana', email: 'ana@example.com', role: 'OWNER' }
+        ],
+        'list-2': [
+          { id: 'm1', name: 'Ana', email: 'ana@example.com', role: 'OWNER' },
+          { id: 'm2', name: 'Colaborador Demo', email: 'colab@example.com', role: 'EDITOR' }
+        ],
+        'list-3': [
+          { id: 'm3', name: 'Marta', email: 'marta@example.com', role: 'OWNER' },
+          { id: 'm1', name: 'Ana', email: 'ana@example.com', role: 'VIEWER' }
+        ]
+      },
+      nextId: 100
+    };
+
+    // ============================================================
+    // PERSISTENCE LAYER
+    // ============================================================
+    function cloneDefault() {
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_DATA);
+        if (!raw) return cloneDefault();
+        const parsed = JSON.parse(raw);
+        if (
+          !parsed ||
+          !Array.isArray(parsed.lists) ||
+          !Array.isArray(parsed.tasks) ||
+          typeof parsed.members !== 'object' ||
+          parsed.members === null
+        ) {
+          console.warn('[storage] datos corruptos, usando defaults');
+          return cloneDefault();
+        }
+        return {
+          lists: parsed.lists,
+          tasks: parsed.tasks,
+          members: parsed.members,
+          nextId: typeof parsed.nextId === 'number' ? parsed.nextId : 100
+        };
+      } catch (err) {
+        console.warn('[storage] error al leer datos, usando defaults', err);
+        return cloneDefault();
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_DATA, JSON.stringify({
+          lists: state.lists,
+          tasks: state.tasks,
+          members: state.members,
+          nextId: state.nextId
+        }));
+        flashSavedIndicator();
+      } catch (err) {
+        console.warn('[storage] no se pudo guardar:', err);
+        showToast('No se pudo guardar en el navegador', 'error');
+      }
+    }
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_SESSION);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.name !== 'string' || typeof parsed.email !== 'string') {
+          return null;
+        }
+        return parsed;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveSession(user) {
+      try {
+        if (user) localStorage.setItem(STORAGE_SESSION, JSON.stringify(user));
+        else localStorage.removeItem(STORAGE_SESSION);
+      } catch (err) {
+        console.warn('[storage] no se pudo guardar sesión:', err);
+      }
+    }
+
+    function loadActiveList(lists) {
+      try {
+        const saved = localStorage.getItem(STORAGE_ACTIVE_LIST);
+        if (saved && lists.some(l => l.id === saved)) return saved;
+      } catch { /* ignore */ }
+      return lists[0]?.id || null;
+    }
+
+    function saveActiveList() {
+      try {
+        if (state.activeListId) localStorage.setItem(STORAGE_ACTIVE_LIST, state.activeListId);
+        else localStorage.removeItem(STORAGE_ACTIVE_LIST);
+      } catch (err) {
+        console.warn('[storage] no se pudo guardar lista activa:', err);
+      }
+    }
+
+    function resetAll() {
+      if (!window.confirm('¿Borrar todos los datos guardados y volver al estado inicial?')) return;
+      try {
+        localStorage.removeItem(STORAGE_DATA);
+        localStorage.removeItem(STORAGE_SESSION);
+        localStorage.removeItem(STORAGE_ACTIVE_LIST);
+      } catch { /* ignore */ }
+      window.location.reload();
+    }
+
+    function flashSavedIndicator() {
+      const el = document.getElementById('saved-indicator');
+      if (!el) return;
+      el.classList.add('show');
+      clearTimeout(el._hideTimer);
+      el._hideTimer = setTimeout(() => el.classList.remove('show'), 900);
+    }
+
+    // ============================================================
+    // STATE (hidratado desde localStorage)
+    // ============================================================
+    const persisted = loadData();
+    const sessionUser = loadSession();
+
+    const state = {
+      user: sessionUser,
+      lists: persisted.lists,
+      activeListId: loadActiveList(persisted.lists),
+      filter: 'all',
+      currentView: 'dashboard',
+      editingTaskId: null,
+      editTitle: '',
+      editDescription: '',
+      membersOpen: false,
+      visibleCount: 6,
+      nextId: persisted.nextId,
+      tasks: persisted.tasks,
+      members: persisted.members
+    };
+
+    // ============================================================
+    // HELPERS
+    // ============================================================
+    function getActiveList() {
+      return state.lists.find(l => l.id === state.activeListId);
+    }
+    function canEdit() {
+      const list = getActiveList();
+      return !!list && list.role !== 'VIEWER';
+    }
+    function canInvite() {
+      const list = getActiveList();
+      return !!list && list.role === 'OWNER';
+    }
+    function getActiveTasks() {
+      return state.tasks.filter(t => t.listId === state.activeListId && !t.deletedAt);
+    }
+    function getFilteredTasks() {
+      const tasks = getActiveTasks();
+      if (state.filter === 'pending') return tasks.filter(t => !t.completed);
+      if (state.filter === 'completed') return tasks.filter(t => t.completed);
+      return tasks;
+    }
+    function getTrashTasks() {
+      return state.tasks
+        .filter(t => t.listId === state.activeListId && t.deletedAt)
+        .sort((a, b) => b.deletedAt - a.deletedAt);
+    }
+    function getActiveMembers() {
+      return state.members[state.activeListId] || [];
+    }
+    function formatDate(ts) {
+      return new Date(ts).toLocaleDateString('es-ES', {
+        day: '2-digit', month: 'short', year: 'numeric'
+      });
+    }
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ============================================================
+    // TOAST
+    // ============================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const borderColor = {
+        success: 'border-emerald-500/70',
+        error: 'border-red-500/70',
+        info: 'border-indigo-500/70'
+      }[type] || 'border-indigo-500/70';
+      toast.className = `glass-card-strong px-4 py-3 text-sm ${borderColor} animate-fade-in pointer-events-auto`;
+      toast.style.borderLeftWidth = '4px';
+      toast.style.minWidth = '260px';
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.transition = 'opacity 0.3s, transform 0.3s';
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(20px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // ============================================================
+    // RENDER
+    // ============================================================
+    function render() {
+      renderHeader();
+      renderListSelector();
+      renderFilters();
+      renderTaskForm();
+      renderTaskList();
+      renderTrash();
+      renderMembers();
+    }
+
+    function renderHeader() {
+      document.getElementById('user-name').textContent = state.user?.name || 'Invitado';
+      const list = getActiveList();
+      const count = getActiveTasks().length;
+      document.getElementById('header-count').textContent =
+        `${count} tarea${count !== 1 ? 's' : ''} en «${list ? list.name : '—'}»`;
+    }
+
+    function renderListSelector() {
+      const container = document.getElementById('list-selector');
+      container.innerHTML = state.lists.map(list => `
+        <button
+          class="list-tab ${list.id === state.activeListId ? 'active' : ''}"
+          onclick="handleSelectList('${list.id}')"
+          title="Rol: ${list.role}"
+        >${escapeHtml(list.name)}</button>
+      `).join('') + `
+        <button class="list-tab text-indigo-400" onclick="handleCreateList()" aria-label="Nueva lista">+ Lista</button>
+      `;
+    }
+
+    function renderFilters() {
+      const container = document.getElementById('task-filters');
+      const filters = [
+        { key: 'all', label: 'Todas' },
+        { key: 'pending', label: 'Pendientes' },
+        { key: 'completed', label: 'Completadas' }
+      ];
+      container.innerHTML = filters.map(f => `
+        <button
+          class="filter-btn ${state.filter === f.key ? 'active' : ''}"
+          onclick="handleSetFilter('${f.key}')"
+        >${f.label}</button>
+      `).join('');
+    }
+
+    function renderTaskForm() {
+      const titleInput = document.getElementById('task-title');
+      const descInput = document.getElementById('task-description');
+      const submitBtn = document.getElementById('task-submit');
+      const hint = document.getElementById('task-form-hint');
+      const editable = canEdit();
+
+      titleInput.disabled = !editable;
+      descInput.disabled = !editable;
+      submitBtn.disabled = !editable;
+
+      if (!editable) hint.classList.remove('hidden');
+      else hint.classList.add('hidden');
+    }
+
+    function renderTaskList() {
+      const container = document.getElementById('task-list');
+      const loadMore = document.getElementById('load-more');
+      const all = getFilteredTasks();
+
+      if (all.length === 0) {
+        const msg = state.filter === 'all'
+          ? 'No hay tareas todavía. Crea la primera arriba.'
+          : state.filter === 'pending'
+            ? 'No hay tareas pendientes. ¡Buen trabajo!'
+            : 'Aún no has completado ninguna tarea.';
+        container.innerHTML = `
+          <li class="text-center text-slate-500 py-8">${msg}</li>
+        `;
+        loadMore.innerHTML = '';
+        return;
+      }
+
+      const visible = all.slice(0, state.visibleCount);
+      container.innerHTML = visible.map(task => renderTaskItem(task)).join('');
+
+      if (all.length > state.visibleCount) {
+        const remaining = all.length - state.visibleCount;
+        loadMore.innerHTML = `
+          <button class="glass-button-ghost text-sm" onclick="handleLoadMore()">
+            Cargar más (${remaining} restante${remaining !== 1 ? 's' : ''})
+          </button>
+        `;
+      } else {
+        loadMore.innerHTML = '';
+      }
+    }
+
+    function renderTaskItem(task) {
+      if (state.editingTaskId === task.id) {
+        return `
+          <li class="glass-card p-4 space-y-3 animate-fade-in">
+            <input
+              type="text"
+              id="edit-title-${task.id}"
+              value="${escapeHtml(state.editTitle)}"
+              maxlength="100"
+              class="glass-input"
+              autofocus
+            />
+            <textarea
+              id="edit-desc-${task.id}"
+              maxlength="500"
+              rows="2"
+              placeholder="Descripción (opcional)"
+              class="glass-input resize-none"
+            >${escapeHtml(state.editDescription)}</textarea>
+            <div class="flex gap-2 justify-end">
+              <button class="glass-button-ghost text-sm" onclick="handleCancelEdit()">Cancelar</button>
+              <button class="glass-button text-sm" style="width:auto;padding:0.5rem 1rem" onclick="handleSaveEdit('${task.id}')">Guardar</button>
+            </div>
+          </li>
+        `;
+      }
+
+      const editable = canEdit();
+      return `
+        <li class="glass-card p-4 flex items-start gap-4 animate-fade-in">
+          <button
+            class="checkbox-btn ${task.completed ? 'checked' : ''}"
+            onclick="handleToggleTask('${task.id}')"
+            aria-label="${task.completed ? 'Marcar como pendiente' : 'Marcar como hecha'}"
+            ${!editable ? 'disabled' : ''}
+          ></button>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-medium truncate ${task.completed ? 'line-through text-slate-500' : 'text-slate-100'}">
+              ${escapeHtml(task.title)}
+            </h3>
+            ${task.description ? `<p class="text-sm text-slate-400 mt-1 break-words">${escapeHtml(task.description)}</p>` : ''}
+            <span class="version-badge">v${task.version}</span>
+          </div>
+          <div class="flex items-center gap-1">
+            ${editable ? `
+              <button class="icon-btn text-slate-400 hover:text-indigo-300" onclick="handleStartEdit('${task.id}')" aria-label="Editar tarea" title="Editar">✎</button>
+              <button class="icon-btn text-slate-500 hover:text-red-400 text-xl" onclick="handleDeleteTask('${task.id}')" aria-label="Eliminar tarea" title="Eliminar">×</button>
+            ` : `
+              <span class="text-xs text-slate-600">solo lectura</span>
+            `}
+          </div>
+        </li>
+      `;
+    }
+
+    function renderTrash() {
+      const container = document.getElementById('trash-list');
+      const headerCount = document.getElementById('trash-header-count');
+      const list = getActiveList();
+      const trash = getTrashTasks();
+
+      headerCount.textContent =
+        `${trash.length} tarea${trash.length !== 1 ? 's' : ''} en «${list ? list.name : '—'}» · se eliminan definitivamente a los 30 días`;
+
+      if (trash.length === 0) {
+        container.innerHTML = `
+          <li class="text-center text-slate-500 py-8">La papelera está vacía.</li>
+        `;
+        return;
+      }
+
+      const editable = canEdit();
+      container.innerHTML = trash.map(task => `
+        <li class="glass-card p-4 flex items-start gap-4 animate-fade-in">
+          <div class="flex-1 min-w-0">
+            <h3 class="font-medium truncate text-slate-300">${escapeHtml(task.title)}</h3>
+            ${task.description ? `<p class="text-sm text-slate-500 mt-1 break-words">${escapeHtml(task.description)}</p>` : ''}
+            <p class="text-xs text-slate-600 mt-2">Eliminada el ${formatDate(task.deletedAt)}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            ${editable ? `
+              <button class="text-sm text-emerald-400 hover:text-emerald-300" onclick="handleRestoreTask('${task.id}')">Restaurar</button>
+              <button class="text-sm text-red-400 hover:text-red-300" onclick="handlePurgeTask('${task.id}')">Purgar</button>
+            ` : `<span class="text-xs text-slate-600">solo lectura</span>`}
+          </div>
+        </li>
+      `).join('');
+    }
+
+    function renderMembers() {
+      const modal = document.getElementById('modal-members');
+      if (state.membersOpen) modal.classList.remove('hidden-screen');
+      else modal.classList.add('hidden-screen');
+
+      if (!state.membersOpen) return;
+
+      const list = getActiveMembers();
+      const container = document.getElementById('members-list');
+      container.innerHTML = list.map(m => `
+        <li class="flex items-center justify-between gap-3 text-sm py-2 border-b border-white/5 last:border-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold flex-shrink-0">
+              ${escapeHtml(m.name.charAt(0).toUpperCase())}
+            </div>
+            <div class="min-w-0">
+              <p class="text-slate-200 truncate">
+                ${escapeHtml(m.name)}
+                ${m.email === state.user?.email ? ' <span class="text-xs text-slate-500">(tú)</span>' : ''}
+              </p>
+              <p class="text-xs text-slate-500 truncate">${escapeHtml(m.email)}</p>
+            </div>
+          </div>
+          <span class="role-badge role-${m.role}">${m.role}</span>
+        </li>
+      `).join('');
+
+      const inviteForm = document.getElementById('invite-form');
+      const hint = document.getElementById('members-hint');
+      if (canInvite()) {
+        inviteForm.classList.remove('hidden');
+        hint.classList.add('hidden');
+      } else {
+        inviteForm.classList.add('hidden');
+        hint.classList.remove('hidden');
+      }
+    }
+
+    // ============================================================
+    // SCREEN SWITCHING
+    // ============================================================
+    function showScreen(name) {
+      document.getElementById('screen-login').classList.toggle('hidden-screen', name !== 'login');
+      document.getElementById('screen-dashboard').classList.toggle('hidden-screen', name !== 'dashboard');
+      document.getElementById('screen-trash').classList.toggle('hidden-screen', name !== 'trash');
+    }
+
+    function showDashboard() {
+      state.currentView = 'dashboard';
+      state.editingTaskId = null;
+      showScreen('dashboard');
+      render();
+    }
+
+    function showTrash() {
+      state.currentView = 'trash';
+      state.editingTaskId = null;
+      showScreen('trash');
+      render();
+    }
+
+    // ============================================================
+    // HANDLERS
+    // ============================================================
+    function handleLogin(e) {
+      e.preventDefault();
+      const emailInput = document.getElementById('login-email');
+      const email = (emailInput.value || 'ana@example.com').trim().toLowerCase();
+      const localPart = email.split('@')[0] || 'usuario';
+      const name = localPart
+        .replace(/[._-]/g, ' ')
+        .replace(/\b\w/g, c => c.toUpperCase());
+
+      state.user = { name, email, emailVerified: true };
+      saveSession(state.user);
+
+      showDashboard();
+      showToast(`Bienvenido, ${state.user.name}`, 'success');
+    }
+
+    function handleLogout() {
+      state.membersOpen = false;
+      state.editingTaskId = null;
+      state.user = null;
+      saveSession(null);
+      showScreen('login');
+      showToast('Sesión cerrada. Tus tareas siguen guardadas.', 'info');
+    }
+
+    function handleSelectList(listId) {
+      state.activeListId = listId;
+      state.filter = 'all';
+      state.editingTaskId = null;
+      state.visibleCount = 6;
+      saveActiveList();
+      render();
+    }
+
+    function handleCreateList() {
+      const name = window.prompt('Nombre de la nueva lista');
+      if (!name || !name.trim()) return;
+      const id = 'list-' + (state.nextId++);
+      state.lists.push({ id, name: name.trim(), role: 'OWNER' });
+      state.members[id] = [
+        { id: 'm' + (state.nextId++), name: state.user?.name || 'Usuario', email: state.user?.email || 'usuario@example.com', role: 'OWNER' }
+      ];
+      state.activeListId = id;
+      state.filter = 'all';
+      state.editingTaskId = null;
+      state.visibleCount = 6;
+      saveData();
+      saveActiveList();
+      render();
+      showToast(`Lista «${name.trim()}» creada`, 'success');
+    }
+
+    function handleSetFilter(filter) {
+      state.filter = filter;
+      state.visibleCount = 6;
+      render();
+    }
+
+    function handleCreateTask(e) {
+      e.preventDefault();
+      if (!canEdit()) return;
+
+      const titleInput = document.getElementById('task-title');
+      const descInput = document.getElementById('task-description');
+      const title = titleInput.value.trim();
+      const description = descInput.value.trim();
+
+      if (!title) return;
+
+      state.tasks.unshift({
+        id: 't' + (state.nextId++),
+        listId: state.activeListId,
+        title,
+        description,
+        completed: false,
+        version: 1,
+        deletedAt: null,
+        createdAt: Date.now()
+      });
+
+      titleInput.value = '';
+      descInput.value = '';
+      saveData();
+      render();
+      showToast('Tarea creada', 'success');
+    }
+
+    function handleToggleTask(id) {
+      if (!canEdit()) return;
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      task.completed = !task.completed;
+      task.version += 1;
+      saveData();
+      render();
+    }
+
+    function handleStartEdit(id) {
+      if (!canEdit()) return;
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      state.editingTaskId = id;
+      state.editTitle = task.title;
+      state.editDescription = task.description || '';
+      render();
+      const input = document.getElementById('edit-title-' + id);
+      if (input) input.focus();
+    }
+
+    function handleCancelEdit() {
+      state.editingTaskId = null;
+      state.editTitle = '';
+      state.editDescription = '';
+      render();
+    }
+
+    function handleSaveEdit(id) {
+      if (!canEdit()) return;
+      const titleInput = document.getElementById('edit-title-' + id);
+      const descInput = document.getElementById('edit-desc-' + id);
+      if (!titleInput) return;
+
+      const title = titleInput.value.trim();
+      const description = descInput ? descInput.value.trim() : '';
+      if (!title) {
+        showToast('El título no puede estar vacío', 'error');
+        return;
+      }
+
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      task.title = title;
+      task.description = description;
+      task.version += 1;
+
+      state.editingTaskId = null;
+      state.editTitle = '';
+      state.editDescription = '';
+      saveData();
+      render();
+      showToast('Tarea actualizada', 'success');
+    }
+
+    function handleDeleteTask(id) {
+      if (!canEdit()) return;
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      task.deletedAt = Date.now();
+      saveData();
+      render();
+      showToast('Tarea movida a la papelera', 'info');
+    }
+
+    function handleRestoreTask(id) {
+      if (!canEdit()) return;
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      task.deletedAt = null;
+      task.version += 1;
+      saveData();
+      render();
+      showToast('Tarea restaurada', 'success');
+    }
+
+    function handlePurgeTask(id) {
+      if (!canEdit()) return;
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      if (!window.confirm(`¿Eliminar definitivamente "${task.title}"? Esta acción no se puede deshacer.`)) return;
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveData();
+      render();
+      showToast('Tarea eliminada definitivamente', 'success');
+    }
+
+    function handleLoadMore() {
+      state.visibleCount = getFilteredTasks().length;
+      render();
+    }
+
+    // ============================================================
+    // MEMBERS
+    // ============================================================
+    function openMembers() {
+      state.membersOpen = true;
+      renderMembers();
+    }
+    function closeMembers() {
+      state.membersOpen = false;
+      renderMembers();
+    }
+
+    function handleInvite(e) {
+      e.preventDefault();
+      if (!canInvite()) return;
+
+      const emailInput = document.getElementById('invite-email');
+      const roleSelect = document.getElementById('invite-role');
+      const email = emailInput.value.trim().toLowerCase();
+      const role = roleSelect.value;
+
+      if (!email) return;
+
+      const members = state.members[state.activeListId] || [];
+      if (members.some(m => m.email.toLowerCase() === email)) {
+        showToast('Ese usuario ya es miembro de la lista', 'error');
+        return;
+      }
+
+      const name = email.split('@')[0]
+        .replace(/[._-]/g, ' ')
+        .replace(/\b\w/g, c => c.toUpperCase());
+
+      members.push({
+        id: 'm' + (state.nextId++),
+        name,
+        email,
+        role
+      });
+      state.members[state.activeListId] = members;
+
+      emailInput.value = '';
+      roleSelect.value = 'EDITOR';
+      saveData();
+      renderMembers();
+      showToast(`${name} invitado como ${role.toLowerCase()}`, 'success');
+    }
+
+    // ============================================================
+    // INIT — decide qué pantalla mostrar según la sesión guardada
+    // ============================================================
+    if (state.user) {
+      state.currentView = 'dashboard';
+      showScreen('dashboard');
+      render();
+    } else {
+      showScreen('login');
+    }
+  </script>
+</body>
+</html>
